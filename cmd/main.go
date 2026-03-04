@@ -37,6 +37,11 @@ import (
 
 	"lb-mapper.com/internal/controller"
 	// +kubebuilder:scaffold:imports
+
+	// Add for lb-mapper
+	"k8s.io/client-go/rest"
+	"k8s.io/client-go/tools/clientcmd"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 var (
@@ -152,13 +157,37 @@ func main() {
 		metricsServerOptions.KeyName = metricsCertKey
 	}
 
-	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
+	HubConfig, err := GetConfig("Path to Hub Kubeconfig")
+	if err != nil {
+		setupLog.Error(err, "unable to get hub config", "error", err)
+		os.Exit(3)
+	}
+	setupLog.Info("get hub config")
+
+	HubClient, err := GetClient(HubConfig)
+	if err != nil {
+		setupLog.Error(err, "unable to get hub client", "error", err)
+		os.Exit(3)
+	}
+	setupLog.Info("get hub client")
+
+	SpokeConfig, err := GetConfig("Path to Spoke Kubeconfig")
+	if err != nil {
+		setupLog.Error(err, "unable to get spoke config", "error", err)
+		os.Exit(4)
+	}
+	setupLog.Info("create spoke *rest.Config")
+
+	mgr, err := ctrl.NewManager(SpokeConfig, ctrl.Options{
 		Scheme:                 scheme,
 		Metrics:                metricsServerOptions,
 		WebhookServer:          webhookServer,
 		HealthProbeBindAddress: probeAddr,
 		LeaderElection:         enableLeaderElection,
 		LeaderElectionID:       "cb62b9dc.lb-mapper.com",
+		// LeaderElectionConfig can be specified to override the default configuration
+		// that is used to build the leader election client.
+		LeaderElectionConfig:   HubConfig,
 		// LeaderElectionReleaseOnCancel defines if the leader should step down voluntarily
 		// when the Manager ends. This requires the binary to immediately end when the
 		// Manager is stopped, otherwise, this setting is unsafe. Setting this significantly
@@ -177,7 +206,8 @@ func main() {
 	}
 
 	if err := (&controller.ServiceReconciler{
-		Client: mgr.GetClient(),
+		SpokeClient: mgr.GetClient(),
+		HubClient: HubClient,
 		Scheme: mgr.GetScheme(),
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "Service")
@@ -199,4 +229,28 @@ func main() {
 		setupLog.Error(err, "Failed to run manager")
 		os.Exit(1)
 	}
+}
+
+func GetClient(config *rest.Config) (client.Client, error) {
+	k8sClient, err := client.New(config, client.Options{})
+	if err != nil {
+		return nil, err
+	}
+	return k8sClient, nil
+}
+
+func GetConfig(kubeconfig string) (*rest.Config, error) {
+	// Customize the logic to get kubeconfig
+    if kubeconfig != "" {
+        return clientcmd.BuildConfigFromFlags("", kubeconfig)
+    }
+
+    config, err := rest.InClusterConfig()
+    if err == nil {
+        return config, nil
+    }
+
+    loadingRules := clientcmd.NewDefaultClientConfigLoadingRules()
+    configOverrides := &clientcmd.ConfigOverrides{}
+    return clientcmd.NewNonInteractiveDeferredLoadingClientConfig(loadingRules, configOverrides).ClientConfig()
 }

@@ -27,7 +27,8 @@ import (
 
 // ServiceReconciler reconciles a Service object
 type ServiceReconciler struct {
-	client.Client
+	SpokeClient client.Client
+	HubClient client.Client
 	Scheme *runtime.Scheme
 }
 
@@ -48,6 +49,8 @@ func (r *ServiceReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 	_ = logf.FromContext(ctx)
 
 	// TODO(user): your logic here
+	// r.SpokeClient.Create(...)
+	// r.HubClient.Create(...)
 
 	return ctrl.Result{}, nil
 }
