@@ -1,8 +1,10 @@
 # lb-mapper
-// TODO(user): Add simple overview of use/purpose
+A lightweight Kubernetes Operator designed to automate mapping LB across cluster
 
 ## Description
-// TODO(user): An in-depth paragraph about your project and overview of use
+lb-mapper solves the challenge of synchronizing Load Balancer (LB) metadata across multiple Kubernetes clusters. In multi-cluster environments, when a Service's LB endpoint changes in a source cluster, dependent clusters often require manual updates.
+
+This project automates that bridge, ensuring your service discovery remains consistent and error-free without manual intervention.
 
 ## Getting Started
 
@@ -132,4 +134,3 @@ distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
-
